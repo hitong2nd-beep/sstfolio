@@ -5592,12 +5592,19 @@ let currentViewMode = 'asset'; // 'asset' | 'change'
 // 종목 링크 (네이버 / TradingView / Yahoo Finance)
 // ============================================================
 function _naverStockUrl(ticker) {
-  // KR 종목: 숫자 코드만 추출
-  let numCode = ticker.replace(/[^0-9]/g, '');
-  if (!numCode) return null;
-  // 실현손익 탭 등 시트 원본 ticker는 앞자리 0이 빠진 채(예: 5387, 660) 올 수 있다 → 6자리로 패딩
-  if (numCode.length < 6) numCode = numCode.padStart(6, '0');
-  return 'https://stock.naver.com/domestic/stock/' + numCode + '/price';
+  // KR 종목코드는 6자리이며 숫자뿐 아니라 영문자가 섞인 신규 코드도 있다 (예: TIGER 코리아원자력 0091P0).
+  // 영문자를 지우면 다른 종목(00910 → 000910) 주소가 되므로 6자리 영숫자 코드는 그대로 사용한다.
+  const base = String(ticker || '').trim().toUpperCase().split('.')[0];   // '005930.KS' 같은 접미사 제거
+  let code = null;
+  if (/^A\d{6}$/.test(base))            code = base.slice(1);               // 'A005930' 형식 → 숫자 6자리
+  else if (/^[0-9A-Z]{6}$/.test(base))   code = base;                        // 005930, 0091P0
+  else if (/^\d{1,5}$/.test(base))       code = base.padStart(6, '0');       // 시트 원본의 앞 0 누락(5387, 660) 보정
+  else {                                                                      // 그 밖의 형식은 기존 방식(숫자만 추출)
+    const digits = base.replace(/[^0-9]/g, '');
+    if (digits) code = digits.padStart(6, '0');
+  }
+  if (!code) return null;
+  return 'https://stock.naver.com/domestic/stock/' + code + '/price';
 }
 
 function _tradingViewUrl(ticker, exchange) {
